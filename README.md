@@ -1,8 +1,8 @@
 # Voiceprint — Your Voice, Your Identity
 
 Starter repository for speaker verification ("same speaker or not") using:
-- **Streaming subset** of VoxCeleb2 from Hugging Face (`gaunernst/voxceleb2-dev-wds`)
-- **Explainable baseline** (MFCC + cosine similarity / logistic regression)
+- **Local Common Voice subset** extracted to `data/raw` with `dataset_manifest.csv`
+- **Explainable baseline** (MFCC + cosine similarity / logistic regression / SVM)
 - **Core metrics** (EER, minDCF, ROC)
 - **Demo app skeleton** (enroll → verify → delete voiceprint)
 
@@ -46,21 +46,32 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### Build a small streamed sample and pairs
+### Build speaker-disjoint splits and verification pairs
 
 ```bash
-python -m src.preprocessing \
-  --max-samples 400 \
-  --min-speaker-samples 2 \
-  --max-pairs 1500 \
-  --output-dir data/processed
+.venv/bin/python -m src.preprocessing \
+  --raw-dir data/raw \
+  --output-dir data/processed \
+  --train-ratio 0.8 \
+  --max-pairs-train 4000 \
+  --max-pairs-val 1200 \
+  --min-duration-sec 0.7 \
+  --seed 42
 ```
 
 Outputs:
-- `data/processed/records.csv` (sample index, speaker id, duration)
-- `data/processed/pairs.csv` (pair list + label)
+- `data/processed/records.csv` (utterance metadata with `client_id`, duration and file path)
+- `data/processed/pairs.csv` (positive/negative pairs with `split=train|val`)
+- `data/processed/speaker_stats.csv` (speaker imbalance summary)
+- `data/processed/split_stats.csv` (split-level duration/pair stats)
 
-### Download a few real clips for app testing
+Pair protocol:
+- **Positive pairs**: same `client_id`
+- **Negative pairs**: different `client_id`
+- **Leakage control**: speakers are disjoint between train and validation
+- **Condition proxy**: duration buckets (`short`, `medium`, `long`, `very_long`) exported in `records.csv`
+
+### Optional: download a few real clips for app testing
 
 ```bash
 python -m src.download_samples \
@@ -76,19 +87,28 @@ Outputs:
 ### Train and evaluate baseline
 
 ```bash
-python -m src.verification \
+.venv/bin/python -m src.verification \
   --records data/processed/records.csv \
   --pairs data/processed/pairs.csv \
-  --metric cosine
+  --metric svm
 ```
 
 Optional logistic model:
 
 ```bash
-python -m src.verification \
+.venv/bin/python -m src.verification \
   --records data/processed/records.csv \
   --pairs data/processed/pairs.csv \
   --metric logistic
+```
+
+Optional cosine baseline:
+
+```bash
+.venv/bin/python -m src.verification \
+  --records data/processed/records.csv \
+  --pairs data/processed/pairs.csv \
+  --metric cosine
 ```
 
 ### Launch demo app (baseline prototype)
@@ -114,7 +134,7 @@ The default threshold of 0.97 was measured on the 2,000 validation pairs: about 
 │   ├── raw/
 │   └── processed/
 └── src/
-    ├── preprocessing.py   # streaming sample + pair generation
+    ├── preprocessing.py   # local manifest ingestion + split/pair generation
     ├── features.py        # MFCC/stat feature extraction
     ├── verification.py    # baseline training + evaluation run
     ├── evaluation.py      # EER/minDCF/ROC utilities
