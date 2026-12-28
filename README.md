@@ -97,6 +97,11 @@ python -m src.verification \
 python app.py
 ```
 
+- **Compare two clips**: add the first clip on the right and the second on the left; the app shows a similarity score and says whether it is the same person. Nothing is saved.
+- **Enrolled speakers**: enroll, verify, and delete a stored voiceprint.
+
+The default threshold of 0.97 was measured on the 2,000 validation pairs: about 8% of different-speaker pairs are wrongly accepted and 22% of same-speaker pairs are wrongly rejected. This demo is not a secure authentication system.
+
 ---
 
 ## 4) Repository structure
