@@ -1,0 +1,5 @@
+approach,eer,eer_threshold,min_dcf_norm,roc_auc,eer_speaker_balanced
+"Cosine, all MFCC stats",0.1835,0.9939,0.889,0.8988,0.181
+"Cosine, without loudness (c0 mean)",0.156,0.966,0.906,0.926,0.158
+Logistic regression,0.1385,0.4219,0.789,0.9398,0.1045
+SVM (RBF),0.132,0.3422,0.787,0.9442,0.0955
