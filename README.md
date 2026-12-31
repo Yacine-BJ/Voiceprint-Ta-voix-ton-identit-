@@ -53,8 +53,8 @@ pip install -r requirements.txt
   --raw-dir data/raw \
   --output-dir data/processed \
   --train-ratio 0.8 \
-  --max-pairs-train 4000 \
-  --max-pairs-val 1200 \
+  --max-pairs-train 6000 \
+  --max-pairs-val 2000 \
   --min-duration-sec 0.7 \
   --seed 42
 ```
