@@ -1,0 +1,2 @@
+approach,eer,eer_threshold,min_dcf_norm,roc_auc,eer_speaker_balanced
+Small PyTorch network,0.081,0.6411,0.443,0.974,0.0424

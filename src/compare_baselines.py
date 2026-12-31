@@ -36,6 +36,7 @@ COLORS = {
     "Cosine, without loudness (c0 mean)": "#f47230",
     "Logistic regression": "#00b894",
     "SVM (RBF)": "#6a4ce2",
+    "Small PyTorch network": "#d94f8a",
 }
 
 
@@ -109,21 +110,21 @@ def weighted_eer(y: np.ndarray, score: np.ndarray, weights: np.ndarray) -> float
     return float((1 - tpr[idx] + fpr[idx]) / 2)
 
 
-def plot_roc(y: np.ndarray, scores: dict[str, np.ndarray], table: pd.DataFrame, path: Path) -> None:
+def plot_roc(curves: pd.DataFrame, table: pd.DataFrame, n_pairs: int, path: Path) -> None:
     ink, muted, grid = "#191919", "#666666", "#e7e7e7"
     fig, ax = plt.subplots(figsize=(7.5, 7), facecolor="#ffffff")
     ax.set_facecolor("#ffffff")
     ax.plot([0, 100], [100, 0], color=muted, lw=1, ls=":")
     ax.annotate("EER line", (62, 38), xytext=(4, 4), textcoords="offset points", color=muted, fontsize=9)
-    for name, score in scores.items():
-        fpr, tpr, _ = roc_curve(y, score)
+    for name, curve in curves.groupby("approach", sort=False):
+        fpr, tpr = curve["fpr"], curve["tpr"]
         eer = table.loc[table["approach"] == name, "eer"].item()
         ax.plot(100 * fpr, 100 * tpr, color=COLORS[name], lw=2, label=f"{name} (EER {eer:.1%})")
         ax.plot(100 * eer, 100 * (1 - eer), "o", ms=8, color=COLORS[name], mec="#ffffff", mew=2)
     ax.set(xlim=(0, 100), ylim=(0, 100.5), aspect="equal")
     ax.set_xlabel("Different-speaker pairs wrongly accepted (%)", color=muted)
     ax.set_ylabel("Same-speaker pairs correctly accepted (%)", color=muted)
-    ax.set_title(f"ROC curves of the baselines on {len(y):,} validation pairs", color=ink, loc="left")
+    ax.set_title(f"ROC curves on {n_pairs:,} validation pairs", color=ink, loc="left")
     ax.grid(color=grid, lw=0.8)
     ax.tick_params(colors=muted, length=0)
     ax.spines[:].set_visible(False)
@@ -180,8 +181,9 @@ def main() -> None:
     for name, score in scores.items():
         fpr, tpr, thresholds = roc_curve(y, score)
         curves.append(pd.DataFrame({"approach": name, "fpr": fpr, "tpr": tpr, "threshold": thresholds}))
-    pd.concat(curves).round(6).to_csv(args.output_dir / "roc_curves.csv", index=False)
-    plot_roc(y, scores, table, args.output_dir / "roc.png")
+    curves = pd.concat(curves)
+    curves.round(6).to_csv(args.output_dir / "roc_curves.csv", index=False)
+    plot_roc(curves, table, len(y), args.output_dir / "roc.png")
 
     owners = val.loc[val["label"] == 1, "utterance_id_a"].map(speakers).value_counts(normalize=True)
     print(table.round(4).to_string(index=False))

@@ -111,6 +111,14 @@ Optional cosine baseline:
   --metric cosine
 ```
 
+### Train and evaluate the small PyTorch network
+
+```bash
+.venv/bin/python -m src.train_network
+```
+
+It is scored on the same validation pairs. Results: [comparison table](results/baselines/README.md), [network and training curves](results/small_network/README.md).
+
 ### Launch demo app (baseline prototype)
 
 ```bash
@@ -137,6 +145,8 @@ The default threshold of 0.97 was measured on the 2,000 validation pairs: about 
     ├── preprocessing.py   # local manifest ingestion + split/pair generation
     ├── features.py        # MFCC/stat feature extraction
     ├── verification.py    # baseline training + evaluation run
+    ├── small_network.py   # small PyTorch network
+    ├── train_network.py   # network training + evaluation
     ├── evaluation.py      # EER/minDCF/ROC utilities
     └── embeddings.py      # placeholder for modern embeddings
 ```

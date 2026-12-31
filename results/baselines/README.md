@@ -1,20 +1,24 @@
 # Baseline comparison
 
 Every approach is scored on the same 2,000 validation pairs (1,000 same-speaker,
-1,000 different-speaker). The trained models only see the 6,000 training pairs,
-and no speaker appears in both sets.
+1,000 different-speaker). Logistic regression and SVM learn from the 6,000
+training pairs, the PyTorch network from 14,547 clips of the training speakers.
+No speaker appears in both training and validation.
 
 | Approach | EER | minDCF (normalized) | ROC AUC | EER, speaker-balanced |
 |---|---|---|---|---|
 | Cosine, all MFCC statistics | 18.4% | 0.889 | 0.899 | 18.1% |
 | Cosine, without loudness (c0 mean) | 15.6% | 0.906 | 0.926 | 15.8% |
 | Logistic regression | 13.9% | 0.789 | 0.940 | 10.5% |
-| SVM (RBF) | **13.2%** | **0.787** | **0.944** | **9.6%** |
-| Small PyTorch network | to do | | | |
+| SVM (RBF) | 13.2% | 0.787 | 0.944 | 9.6% |
+| [Small PyTorch network](../small_network/README.md) | **8.1%** | **0.443** | **0.974** | **4.2%** |
 | ECAPA-TDNN (pre-trained) | to do | | | |
 | Metric learning (light model) | to do | | | |
 
 ![ROC curves](roc.png)
+
+The PyTorch network is drawn next to these curves in [its own results](../small_network/README.md).
+Two more training runs of it gave an EER of 7.9% and 10.1%.
 
 - **EER**: error rate at the threshold where wrong accepts equal wrong rejects. Lower is better.
 - **minDCF**: detection cost with P(target) = 0.01 and both error costs at 1,
