@@ -1,44 +1,77 @@
-# Voiceprint — Your Voice, Your Identity
+# Voiceprint: Your Voice, Your Identity
 
-Starter repository for speaker verification ("same speaker or not") using:
-- **Local Common Voice subset** extracted to `data/raw` with `dataset_manifest.csv`
-- **Explainable baseline** (MFCC + cosine similarity / logistic regression / SVM)
-- **Core metrics** (EER, minDCF, ROC)
-- **Demo app skeleton** (enroll → verify → delete voiceprint)
+This project estimates whether two voice recordings come from the same person. It
+compares classical audio features, a small PyTorch network and a pretrained model
+on the same pairs of clips, and includes an app to try it.
 
----
+**Best result:** the pretrained ECAPA-TDNN model has an equal error rate (EER) of
+**1.9%** on 2,000 validation pairs. On 6,000 other pairs, used as a check, it is 4.0%.
 
-## 1) Project scope (3-week plan)
+> This demo is not a secure authentication system.
 
-### Week 1 — Data + classical baseline
-- Stream a limited sample from VoxCeleb2 (no full download).
-- Build positive and negative pairs from speaker IDs.
-- Extract MFCC/acoustic features.
-- Train baseline verifier and compute EER.
+## Results
 
-### Week 2 — Modern embeddings
-- Add a pre-trained embedding backend (ECAPA-TDNN via SpeechBrain or similar).
-- Compare baseline vs pre-trained embeddings on identical pair splits.
-- Add a lightweight metric-learning experiment (contrastive/triplet).
+Every approach is scored on the same 2,000 validation pairs (1,000 same-speaker,
+1,000 different-speaker). No speaker appears in both training and validation.
+Lower is better for EER and minDCF, higher is better for ROC AUC.
 
-### Week 3 — Robustness + demo
-- Evaluate impact of duration/noise/mic conditions.
-- Calibrate threshold and report failure cases.
-- Finalize interactive app and reproducibility documentation.
+| Approach | EER | minDCF (normalized) | ROC AUC |
+|---|---|---|---|
+| Cosine, all MFCC statistics | 18.4% | 0.889 | 0.899 |
+| Cosine, without loudness | 15.6% | 0.906 | 0.926 |
+| Logistic regression | 13.9% | 0.789 | 0.940 |
+| SVM (RBF) | 13.2% | 0.787 | 0.944 |
+| Small PyTorch network | 8.1% | 0.443 | 0.974 |
+| **ECAPA-TDNN (pretrained)** | **1.9%** | **0.136** | **0.992** |
 
----
+### All approaches
 
-## 2) Ethical and legal checklist
+![ROC curves of all six approaches](results/ecapa_tdnn/roc.png)
 
-- Document dataset source, license, and usage terms.
-- Keep train/validation/test speaker-disjoint to avoid leakage.
-- Treat voiceprints as sensitive biometric data.
-- Provide opt-in enrollment and deletion in the demo.
-- Do **not** redistribute audio unless license permits it.
+A curve closer to the top left corner is better. The dots mark the EER of each approach.
+Model source, licence and limits: [ECAPA-TDNN results](results/ecapa_tdnn/README.md).
 
----
+### Small PyTorch network
 
-## 3) Quick start
+![Training curves of the PyTorch network](results/small_network/training_curves.png)
+
+Most of the progress on held-out speakers happens in the first 15 epochs. Two more
+training runs gave an EER of 7.9% and 10.1%, so differences of about 2 points between
+networks can be chance.
+
+![ROC curves of the PyTorch network and the baselines](results/small_network/roc.png)
+
+Architecture and training details: [PyTorch network results](results/small_network/README.md).
+Metric definitions and baselines: [baseline comparison](results/baselines/README.md).
+
+### Limits
+
+- The same-speaker validation pairs come from only 75 speakers, and one of them supplies
+  28.8% of the pairs.
+- There is no separate test set yet. Thresholds are chosen on the validation pairs.
+- Everything was measured on Common Voice clips, not on live microphone recordings.
+
+## Data
+
+The clips are a subset of about 1 GB of Common Voice Scripted Speech 27.0 (English),
+downloaded from Mozilla Data Collective.
+
+| | Clips | Speakers |
+|---|---|---|
+| All usable clips (0.7 seconds or longer) | 30,225 | 1,655 |
+| Training split | 24,719 | 1,302 |
+| Validation split | 5,479 | 326 |
+
+The clips last 37 hours in total, 4.4 seconds on average. Speakers with a single clip
+are in neither split, because they cannot form a same-speaker pair.
+
+Audio, speaker ids, voiceprints and model weights are not in this repository. Voiceprints
+are sensitive biometric data: the app stores them only on your computer, when you choose
+to enroll, and can delete them.
+
+## Quick start
+
+Run every command from the repository root.
 
 ```bash
 python -m venv .venv
@@ -46,129 +79,81 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### Build speaker-disjoint splits and verification pairs
-
-```bash
-.venv/bin/python -m src.preprocessing \
-  --raw-dir data/raw \
-  --output-dir data/processed \
-  --train-ratio 0.8 \
-  --max-pairs-train 6000 \
-  --max-pairs-val 2000 \
-  --min-duration-sec 0.7 \
-  --seed 42
-```
-
-Outputs:
-- `data/processed/records.csv` (utterance metadata with `client_id`, duration and file path)
-- `data/processed/pairs.csv` (positive/negative pairs with `split=train|val`)
-- `data/processed/speaker_stats.csv` (speaker imbalance summary)
-- `data/processed/split_stats.csv` (split-level duration/pair stats)
-
-Pair protocol:
-- **Positive pairs**: same `client_id`
-- **Negative pairs**: different `client_id`
-- **Leakage control**: speakers are disjoint between train and validation
-- **Condition proxy**: duration buckets (`short`, `medium`, `long`, `very_long`) exported in `records.csv`
-
-### Optional: download a few real clips for app testing
-
-```bash
-python -m src.download_samples \
-  --max-clips 20 \
-  --max-scan-samples 50000 \
-  --output-dir data/raw/test_clips
-```
-
-Outputs:
-- WAV files in `data/raw/test_clips/`
-- `data/raw/test_clips/downloaded_samples.csv` (clip path + speaker metadata)
-
-### Train and evaluate baseline
-
-```bash
-.venv/bin/python -m src.verification \
-  --records data/processed/records.csv \
-  --pairs data/processed/pairs.csv \
-  --metric svm
-```
-
-Optional logistic model:
-
-```bash
-.venv/bin/python -m src.verification \
-  --records data/processed/records.csv \
-  --pairs data/processed/pairs.csv \
-  --metric logistic
-```
-
-Optional cosine baseline:
-
-```bash
-.venv/bin/python -m src.verification \
-  --records data/processed/records.csv \
-  --pairs data/processed/pairs.csv \
-  --metric cosine
-```
-
-### Train and evaluate the small PyTorch network
-
-```bash
-.venv/bin/python -m src.train_network
-```
-
-It is scored on the same validation pairs. Results: [comparison table](results/baselines/README.md), [network and training curves](results/small_network/README.md).
-
-### Evaluate the pretrained ECAPA-TDNN and calculate the threshold
-
-```bash
-.venv/bin/python -m src.evaluate_ecapa
-```
-
-The first run downloads the model (about 90 MB) to `models/`, which is not committed. Results, model source and licence, and how the threshold is chosen: [ECAPA-TDNN results](results/ecapa_tdnn/README.md).
-
-### Launch demo app
+### Try the app
 
 ```bash
 python app.py
 ```
 
-- **Compare two clips**: add the first clip on the right and the second on the left; the app shows a similarity score and says whether it is the same person. Nothing is saved.
-- **Enrolled speakers**: enroll, verify, and delete a stored voiceprint.
+The app needs no dataset. The first comparison downloads the ECAPA-TDNN model (about 90 MB) to `models/`.
 
-The app compares voices with the pretrained ECAPA-TDNN model. Its default threshold, 0.29, is calculated from the 2,000 validation pairs, where 1.5% of different-speaker pairs are wrongly accepted and 2.4% of same-speaker pairs are wrongly rejected. On 6,000 other pairs it makes more mistakes: 2.5% and 5.1%. Details: [ECAPA-TDNN results](results/ecapa_tdnn/README.md).
+- **Compare two clips**: add one clip on each side. The app shows a similarity score and
+  says whether it is the same person. Nothing is saved.
+- **Enrolled speakers**: enroll, verify and delete a stored voiceprint.
 
-Voiceprints enrolled with an older version of the app must be enrolled again. This demo is not a secure authentication system.
+The default threshold, 0.29, is calculated from the validation pairs:
 
----
+| Pairs | Different speakers accepted | Same speaker rejected |
+|---|---|---|
+| 2,000 validation pairs (used to choose it) | 1.5% | 2.4% |
+| 6,000 training pairs (check) | 2.5% | 5.1% |
 
-## 4) Repository structure
+ECAPA-TDNN never learned from the training pairs, so they are a fair check.
+Voiceprints enrolled with an older version of the app must be enrolled again.
+
+## Reproduce the results
+
+**1. Download the data.** Put your Mozilla Data Collective API key in a `.env` file as
+`MOZILLA_API_KEY=...`, then run the command below. It first deletes any MP3 files
+and manifest already in `data/raw/`.
+
+```bash
+python -m src.extract_data
+```
+
+**2. Build the speaker splits and pairs** in `data/processed/`.
+
+```bash
+python -m src.preprocessing --raw-dir data/raw --output-dir data/processed \
+  --max-pairs-train 6000 --max-pairs-val 2000 --seed 42
+```
+
+**3. Evaluate the approaches, in this order.** Each script writes its scores and charts to `results/`.
+
+```bash
+python -m src.compare_baselines
+python -m src.train_network
+python -m src.evaluate_ecapa
+```
+
+The last one also calculates the app's threshold. The network and ECAPA-TDNN use the GPU
+when there is one.
+
+## Repository structure
 
 ```text
 .
-├── app.py
+├── app.py                     # demo app
 ├── requirements.txt
-├── data/
-│   ├── raw/
-│   └── processed/
+├── notebook/EDA_clean.ipynb   # data exploration, without outputs
+├── results/                   # scores, charts and notes for each approach
 └── src/
-    ├── preprocessing.py   # local manifest ingestion + split/pair generation
-    ├── features.py        # MFCC/stat feature extraction
-    ├── verification.py    # baseline training + evaluation run
-    ├── small_network.py   # small PyTorch network
-    ├── train_network.py   # network training + evaluation
-    ├── evaluation.py      # EER/minDCF/ROC utilities
-    ├── embeddings.py      # pretrained ECAPA-TDNN embeddings, used by the app
-    └── evaluate_ecapa.py  # ECAPA-TDNN evaluation + app threshold
+    ├── extract_data.py        # download the Common Voice subset
+    ├── preprocessing.py       # speaker splits and pairs
+    ├── features.py            # MFCC statistics
+    ├── evaluation.py          # EER and minDCF
+    ├── verification.py        # run one baseline at a time
+    ├── compare_baselines.py   # all baselines, table and ROC curves
+    ├── small_network.py       # the PyTorch network
+    ├── train_network.py       # its training and evaluation
+    ├── embeddings.py          # ECAPA-TDNN embeddings, used by the app
+    └── evaluate_ecapa.py      # ECAPA-TDNN evaluation and app threshold
 ```
 
----
+## Still to do
 
-## 5) What to deliver in final report
-
-- Dataset provenance + licenses + composition stats.
-- Pair protocol and leakage prevention strategy.
-- Comparison table: classical baseline vs neural baseline vs pre-trained embeddings.
-- Ablation studies (duration/noise/normalization/thresholding).
-- Validation metrics: EER, minDCF, ROC (+ failure case analysis).
-- Demo flow: enroll, verify, delete.
+- Metric learning (contrastive or triplet loss) on a light model
+- Robustness study: clip duration, noise, microphones
+- Ablation study and analysis of failure cases
+- Corpus sheet: source, access, licence, volume, composition and limits
+- Test of the app with live microphone recordings
