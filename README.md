@@ -1,4 +1,6 @@
-# Voiceprint: Your Voice, Your Identity
+# Voiceprint
+
+<img src="docs/assets/banner.svg" alt="Voiceprint: are two voice recordings from the same person?" width="100%">
 
 This project estimates whether two voice recordings come from the same person. It
 compares classical audio features, a small PyTorch network and a pretrained model
@@ -8,6 +10,13 @@ on the same pairs of clips, and includes an app to try it.
 **1.9%** on 2,000 validation pairs. On 6,000 other pairs, used as a check, it is 4.0%.
 
 > This demo is not a secure authentication system.
+
+## How the app decides
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
+  <img src="docs/assets/architecture-light.svg" alt="Two clips become ECAPA-TDNN embeddings, whose similarity is compared with a threshold" width="100%">
+</picture>
 
 ## Results
 
