@@ -1,22 +1,30 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import gradio as gr
-import librosa
 import numpy as np
 
-from src.features import cosine_similarity, extract_mfcc_stats
+from src.embeddings import embed
 
 
 DB_PATH = Path("data/processed/enrolled_voiceprints.npz")
 
-# Measured on the 2,000 validation pairs: accepts about 8% of different-speaker
-# pairs and 78% of same-speaker pairs.
-DEFAULT_THRESHOLD = 0.97
+# Calculated by src/evaluate_ecapa.py, see results/ecapa_tdnn/README.md.
+DECISION = json.loads(Path("results/ecapa_tdnn/threshold.json").read_text())
+DEFAULT_THRESHOLD = DECISION["threshold"]
+THRESHOLD_INFO = (
+    f"At {DEFAULT_THRESHOLD}, {DECISION['validation']['different_speakers_accepted']:.1%} of different-speaker "
+    f"pairs are wrongly accepted and {DECISION['validation']['same_speaker_rejected']:.1%} of same-speaker "
+    "pairs are wrongly rejected (validation set)."
+)
 
 # Same minimum as src/preprocessing.py uses for the dataset.
 MIN_DURATION_SEC = 0.7
+
+# Older versions of the app stored 120 MFCC values, which cannot be compared.
+EMBEDDING_SIZE = 192
 
 
 def _load_db() -> dict[str, np.ndarray]:
@@ -31,34 +39,15 @@ def _save_db(db: dict[str, np.ndarray]) -> None:
     np.savez(DB_PATH, **db)
 
 
-def _embed_from_audio(audio_tuple: tuple[int, np.ndarray]) -> np.ndarray:
-    sr, audio = audio_tuple
-    if audio is None:
-        raise ValueError("No audio provided")
-    if audio.ndim > 1:
-        audio = np.mean(audio, axis=1)
-    audio = audio.astype(np.float32)
-    return extract_mfcc_stats(audio, sr)
-
-
-def _voice_similarity(a: np.ndarray, b: np.ndarray) -> float:
-    # Index 0 is the mean of the first MFCC, which mostly reflects loudness.
-    # It dominates the vector and makes every voice look alike, so skip it.
-    return cosine_similarity(a[1:], b[1:])
-
-
-def _prepare_clip(audio_tuple: tuple[int, np.ndarray] | None, label: str) -> tuple[int, np.ndarray]:
+def _embed_clip(audio_tuple: tuple[int, np.ndarray] | None, label: str) -> np.ndarray:
     if audio_tuple is None:
         raise ValueError(f"Add the {label} clip.")
     sr, audio = audio_tuple
-    if audio.ndim > 1:
-        audio = np.mean(audio, axis=1)
-    audio = audio.astype(np.float32)
     if len(audio) < MIN_DURATION_SEC * sr:
         raise ValueError(f"The {label} clip is too short. Use at least {MIN_DURATION_SEC} seconds.")
     if not np.any(audio):
         raise ValueError(f"The {label} clip is silent.")
-    return sr, audio
+    return embed(audio, sr)
 
 
 def compare_clips(
@@ -68,41 +57,38 @@ def compare_clips(
 ) -> str:
     """Compare two clips directly. Nothing is saved."""
     try:
-        sr_a, a = _prepare_clip(first, "first")
-        sr_b, b = _prepare_clip(second, "second")
+        score = float(_embed_clip(first, "first") @ _embed_clip(second, "second"))
     except ValueError as err:
         return f"### {err}"
-
-    # MFCCs taken at different sample rates are not comparable: the same voice
-    # at 48 kHz and 16 kHz scores as two people. Bring both to the lower rate.
-    sr = min(sr_a, sr_b)
-    if sr_a != sr:
-        a = librosa.resample(a, orig_sr=sr_a, target_sr=sr)
-    if sr_b != sr:
-        b = librosa.resample(b, orig_sr=sr_b, target_sr=sr)
-
-    score = _voice_similarity(extract_mfcc_stats(a, sr), extract_mfcc_stats(b, sr))
     verdict = "✅ Same person" if score >= threshold else "❌ Different people"
     return f"## {verdict}\nSimilarity score: **{score:.4f}** (threshold: {threshold:.2f})"
 
 
-def enroll(speaker_name: str, audio: tuple[int, np.ndarray]) -> str:
-    if not speaker_name.strip():
+def enroll(speaker_name: str, audio: tuple[int, np.ndarray] | None) -> str:
+    name = speaker_name.strip()
+    if not name:
         return "Please provide a speaker name."
-    emb = _embed_from_audio(audio)
+    try:
+        embedding = _embed_clip(audio, "audio")
+    except ValueError as err:
+        return str(err)
     db = _load_db()
-    db[speaker_name.strip()] = emb
+    db[name] = embedding
     _save_db(db)
-    return f"Speaker '{speaker_name}' enrolled."
+    return f"Speaker '{name}' enrolled."
 
 
-def verify(speaker_name: str, audio: tuple[int, np.ndarray], threshold: float) -> str:
+def verify(speaker_name: str, audio: tuple[int, np.ndarray] | None, threshold: float) -> str:
     db = _load_db()
     name = speaker_name.strip()
     if name not in db:
         return f"Speaker '{name}' not found in enrolled voiceprints."
-    emb_new = _embed_from_audio(audio)
-    score = _voice_similarity(db[name], emb_new)
+    if db[name].shape != (EMBEDDING_SIZE,):
+        return f"Speaker '{name}' was enrolled with the old model. Enroll again to replace the voiceprint."
+    try:
+        score = float(db[name] @ _embed_clip(audio, "audio"))
+    except ValueError as err:
+        return str(err)
     decision = "MATCH" if score >= threshold else "NO MATCH"
     return f"Score={score:.4f} | Threshold={threshold:.4f} | Decision={decision}"
 
@@ -135,8 +121,7 @@ with gr.Blocks(title="Voiceprint Demo") as demo:
             value=DEFAULT_THRESHOLD,
             step=0.01,
             label="Decision threshold",
-            info="At 0.97, about 8% of different-speaker pairs are wrongly accepted "
-            "and 22% of same-speaker pairs are wrongly rejected (validation set).",
+            info=THRESHOLD_INFO,
         )
 
         btn_compare.click(
@@ -156,7 +141,9 @@ with gr.Blocks(title="Voiceprint Demo") as demo:
 
         name = gr.Textbox(label="Speaker name")
         audio = gr.Audio(sources=["microphone", "upload"], type="numpy", label="Audio clip")
-        threshold = gr.Slider(0.0, 1.0, value=DEFAULT_THRESHOLD, step=0.01, label="Decision threshold")
+        threshold = gr.Slider(
+            0.0, 1.0, value=DEFAULT_THRESHOLD, step=0.01, label="Decision threshold", info=THRESHOLD_INFO
+        )
 
         out = gr.Textbox(label="Result")
 

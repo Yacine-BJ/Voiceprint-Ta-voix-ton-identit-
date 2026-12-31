@@ -1,0 +1,2 @@
+approach,eer,eer_threshold,min_dcf_norm,roc_auc,eer_speaker_balanced
+ECAPA-TDNN (pretrained),0.019,0.2854,0.136,0.9918,0.0175

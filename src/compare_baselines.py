@@ -37,6 +37,7 @@ COLORS = {
     "Logistic regression": "#00b894",
     "SVM (RBF)": "#6a4ce2",
     "Small PyTorch network": "#d94f8a",
+    "ECAPA-TDNN (pretrained)": "#191919",
 }
 
 

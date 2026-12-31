@@ -119,7 +119,15 @@ Optional cosine baseline:
 
 It is scored on the same validation pairs. Results: [comparison table](results/baselines/README.md), [network and training curves](results/small_network/README.md).
 
-### Launch demo app (baseline prototype)
+### Evaluate the pretrained ECAPA-TDNN and calculate the threshold
+
+```bash
+.venv/bin/python -m src.evaluate_ecapa
+```
+
+The first run downloads the model (about 90 MB) to `models/`, which is not committed. Results, model source and licence, and how the threshold is chosen: [ECAPA-TDNN results](results/ecapa_tdnn/README.md).
+
+### Launch demo app
 
 ```bash
 python app.py
@@ -128,7 +136,9 @@ python app.py
 - **Compare two clips**: add the first clip on the right and the second on the left; the app shows a similarity score and says whether it is the same person. Nothing is saved.
 - **Enrolled speakers**: enroll, verify, and delete a stored voiceprint.
 
-The default threshold of 0.97 was measured on the 2,000 validation pairs: about 8% of different-speaker pairs are wrongly accepted and 22% of same-speaker pairs are wrongly rejected. This demo is not a secure authentication system.
+The app compares voices with the pretrained ECAPA-TDNN model. Its default threshold, 0.29, is calculated from the 2,000 validation pairs, where 1.5% of different-speaker pairs are wrongly accepted and 2.4% of same-speaker pairs are wrongly rejected. On 6,000 other pairs it makes more mistakes: 2.5% and 5.1%. Details: [ECAPA-TDNN results](results/ecapa_tdnn/README.md).
+
+Voiceprints enrolled with an older version of the app must be enrolled again. This demo is not a secure authentication system.
 
 ---
 
@@ -148,7 +158,8 @@ The default threshold of 0.97 was measured on the 2,000 validation pairs: about 
     ├── small_network.py   # small PyTorch network
     ├── train_network.py   # network training + evaluation
     ├── evaluation.py      # EER/minDCF/ROC utilities
-    └── embeddings.py      # placeholder for modern embeddings
+    ├── embeddings.py      # pretrained ECAPA-TDNN embeddings, used by the app
+    └── evaluate_ecapa.py  # ECAPA-TDNN evaluation + app threshold
 ```
 
 ---

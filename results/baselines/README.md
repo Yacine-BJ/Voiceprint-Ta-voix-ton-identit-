@@ -3,6 +3,7 @@
 Every approach is scored on the same 2,000 validation pairs (1,000 same-speaker,
 1,000 different-speaker). Logistic regression and SVM learn from the 6,000
 training pairs, the PyTorch network from 14,547 clips of the training speakers.
+ECAPA-TDNN was trained by SpeechBrain on VoxCeleb and learns nothing from our data.
 No speaker appears in both training and validation.
 
 | Approach | EER | minDCF (normalized) | ROC AUC | EER, speaker-balanced |
@@ -11,13 +12,14 @@ No speaker appears in both training and validation.
 | Cosine, without loudness (c0 mean) | 15.6% | 0.906 | 0.926 | 15.8% |
 | Logistic regression | 13.9% | 0.789 | 0.940 | 10.5% |
 | SVM (RBF) | 13.2% | 0.787 | 0.944 | 9.6% |
-| [Small PyTorch network](../small_network/README.md) | **8.1%** | **0.443** | **0.974** | **4.2%** |
-| ECAPA-TDNN (pre-trained) | to do | | | |
+| [Small PyTorch network](../small_network/README.md) | 8.1% | 0.443 | 0.974 | 4.2% |
+| [ECAPA-TDNN (pretrained)](../ecapa_tdnn/README.md) | **1.9%** | **0.136** | **0.992** | **1.8%** |
 | Metric learning (light model) | to do | | | |
 
 ![ROC curves](roc.png)
 
-The PyTorch network is drawn next to these curves in [its own results](../small_network/README.md).
+All six curves are drawn together in the [ECAPA-TDNN results](../ecapa_tdnn/README.md).
+The PyTorch network is described in [its own results](../small_network/README.md).
 Two more training runs of it gave an EER of 7.9% and 10.1%.
 
 - **EER**: error rate at the threshold where wrong accepts equal wrong rejects. Lower is better.

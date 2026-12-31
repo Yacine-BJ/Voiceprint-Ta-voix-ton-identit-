@@ -1,0 +1,21 @@
+{
+  "model": "speechbrain/spkrec-ecapa-voxceleb",
+  "model_revision": "0f99f2d0ebe89ac095bcc5903c4dd8f72b367286",
+  "threshold": 0.29,
+  "method": "EER point on the validation pairs, rounded to 0.01",
+  "validation": {
+    "pairs": 2000,
+    "different_speakers_accepted": 0.015,
+    "same_speaker_rejected": 0.024
+  },
+  "validation_app_input": {
+    "pairs": 2000,
+    "different_speakers_accepted": 0.018,
+    "same_speaker_rejected": 0.024
+  },
+  "check_on_training_pairs": {
+    "pairs": 6000,
+    "different_speakers_accepted": 0.0247,
+    "same_speaker_rejected": 0.051
+  }
+}
